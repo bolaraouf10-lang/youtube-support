@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>دعم يوتيوب</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header>
+    <h1>دعم يوتيوب</h1>
+    <p>شارك قناتك أو فيديوهاتك مع الجميع</p>
+  </header>
+
+  <main>
+    <section class="add-box">
+      <h2>أضف رابطك</h2>
+
+      <form id="linkForm">
+        <input
+          id="linkInput"
+          type="url"
+          placeholder="ضع رابط يوتيوب هنا"
+          required
+        >
+        <button type="submit">نشر الرابط</button>
+      </form>
+
+      <p id="message"></p>
+    </section>
+
+    <section>
+      <h2>الروابط المنشورة</h2>
+      <div id="linksList">جاري تحميل الروابط...</div>
+    </section>
+  </main>
+
+  <footer>
+    موقع دعم يوتيوب
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
