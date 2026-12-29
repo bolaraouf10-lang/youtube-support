@@ -1,3 +1,4 @@
+
 function json(data, status = 200) {
   return Response.json(data, { status });
 }
@@ -12,7 +13,10 @@ async function getData(env) {
     }
   });
 
-  if (!response.ok) throw new Error("GitHub read failed");
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(`GitHub read error ${response.status}: ${details}`);
+  }
 
   const file = await response.json();
   const content = atob(file.content.replace(/\n/g, ""));
@@ -48,7 +52,10 @@ async function saveData(env, data) {
     })
   });
 
-  if (!response.ok) throw new Error("GitHub save failed");
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(`GitHub save error ${response.status}: ${details}`);
+  }
 }
 
 export async function onRequestGet({ env }) {
@@ -62,8 +69,10 @@ export async function onRequestGet({ env }) {
         date
       }))
     });
-  } catch {
-    return json({ error: "Could not load links" }, 500);
+  } catch (error) {
+    return json({
+      error: String(error)
+    }, 500);
   }
 }
 
@@ -98,13 +107,9 @@ export async function onRequestPost({ request, env }) {
 
     await saveData(env, data);
 
-    return json({
-      success: true,
-      id,
-      deleteKey
-    });
-  } catch {
-    return json({ error: "Could not save link" }, 500);
+    return json({ success: true, id, deleteKey });
+  } catch (error) {
+    return json({ error: String(error) }, 500);
   }
 }
 
@@ -129,7 +134,7 @@ export async function onRequestDelete({ request, env }) {
     await saveData(env, data);
 
     return json({ success: true });
-  } catch {
-    return json({ error: "Could not delete link" }, 500);
+  } catch (error) {
+    return json({ error: String(error) }, 500);
   }
 }
