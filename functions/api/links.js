@@ -8,6 +8,7 @@ async function getData(env) {
 
   const response = await fetch(url, {
     headers: {
+      "User-Agent": "youtube-support",
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json"
     }
@@ -40,6 +41,7 @@ async function saveData(env, data) {
   const response = await fetch(url, {
     method: "PUT",
     headers: {
+      "User-Agent": "youtube-support",
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
       "Content-Type": "application/json"
@@ -70,9 +72,7 @@ export async function onRequestGet({ env }) {
       }))
     });
   } catch (error) {
-    return json({
-      error: String(error)
-    }, 500);
+    return json({ error: String(error) }, 500);
   }
 }
 
