@@ -2,42 +2,52 @@
 function json(data, status = 200) {
   return Response.json(data, {
     status,
-    headers: {
-      "Cache-Control": "no-store"
-    }
+    headers: { "Cache-Control": "no-store" }
   });
 }
 
-function githubHeaders(env) {
+function getHeaders(env) {
   return {
-    "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
-    "Accept": "application/vnd.github+json",
+    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    Accept: "application/vnd.github+json",
     "User-Agent": "youtube-support-app",
     "X-GitHub-Api-Version": "2022-11-28"
   };
 }
 
+function checkEnv(env) {
+  const names = [
+    "GITHUB_OWNER",
+    "GITHUB_REPO",
+    "GITHUB_BRANCH",
+    "GITHUB_TOKEN"
+  ];
+
+  const missing = names.filter(name => !env[name]);
+
+  if (missing.length) {
+    throw new Error("Missing Cloudflare variables: " + missing.join(", "));
+  }
+}
+
 async function getData(env) {
+  checkEnv(env);
+
   const url =
     `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/data/links.json?ref=${env.GITHUB_BRANCH}`;
 
   const response = await fetch(url, {
-    headers: githubHeaders(env)
+    headers: getHeaders(env)
   });
 
   if (!response.ok) {
-    const details = await response.text();
     throw new Error(
-      `GitHub read failed (${response.status}): ${details}`
+      `GitHub READ ${response.status}: ${await response.text()}`
     );
   }
 
   const file = await response.json();
-
-  const content = atob(
-    file.content.replace(/\n/g, "")
-  );
-
+  const content = atob(file.content.replace(/\n/g, ""));
   const data = JSON.parse(content);
 
   return {
@@ -51,17 +61,15 @@ async function saveData(env, data) {
     `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/data/links.json`;
 
   const content = btoa(
-    unescape(
-      encodeURIComponent(
-        JSON.stringify({ links: data.links }, null, 2)
-      )
-    )
+    unescape(encodeURIComponent(
+      JSON.stringify({ links: data.links }, null, 2)
+    ))
   );
 
   const response = await fetch(url, {
     method: "PUT",
     headers: {
-      ...githubHeaders(env),
+      ...getHeaders(env),
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
@@ -73,9 +81,8 @@ async function saveData(env, data) {
   });
 
   if (!response.ok) {
-    const details = await response.text();
     throw new Error(
-      `GitHub save failed (${response.status}): ${details}`
+      `GitHub WRITE ${response.status}: ${await response.text()}`
     );
   }
 }
@@ -86,9 +93,7 @@ export async function onRequestGet({ env }) {
 
     return json({
       links: data.links.map(({ id, url, date }) => ({
-        id,
-        url,
-        date
+        id, url, date
       }))
     });
   } catch (error) {
@@ -113,10 +118,6 @@ export async function onRequestPost({ request, env }) {
       return json({ error: "Link already exists" }, 409);
     }
 
-    if (data.links.length >= 1000) {
-      return json({ error: "Link limit reached" }, 400);
-    }
-
     const id = crypto.randomUUID();
     const deleteKey = crypto.randomUUID();
 
@@ -129,11 +130,7 @@ export async function onRequestPost({ request, env }) {
 
     await saveData(env, data);
 
-    return json({
-      success: true,
-      id,
-      deleteKey
-    });
+    return json({ success: true, id, deleteKey });
   } catch (error) {
     return json({
       error: String(error?.message || error)
@@ -144,15 +141,11 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestDelete({ request, env }) {
   try {
     const body = await request.json();
-
     const id = String(body.id || "");
     const deleteKey = String(body.deleteKey || "");
 
     const data = await getData(env);
-
-    const index = data.links.findIndex(
-      link => link.id === id
-    );
+    const index = data.links.findIndex(link => link.id === id);
 
     if (index === -1) {
       return json({ error: "Link not found" }, 404);
@@ -163,7 +156,6 @@ export async function onRequestDelete({ request, env }) {
     }
 
     data.links.splice(index, 1);
-
     await saveData(env, data);
 
     return json({ success: true });
