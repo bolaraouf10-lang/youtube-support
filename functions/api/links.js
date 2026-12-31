@@ -1,26 +1,43 @@
 
 function json(data, status = 200) {
-  return Response.json(data, { status });
+  return Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+function githubHeaders(env) {
+  return {
+    "Authorization": `Bearer ${env.GITHUB_TOKEN}`,
+    "Accept": "application/vnd.github+json",
+    "User-Agent": "youtube-support-app",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
 }
 
 async function getData(env) {
-  const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/data/links.json?ref=${env.GITHUB_BRANCH}`;
+  const url =
+    `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/data/links.json?ref=${env.GITHUB_BRANCH}`;
 
   const response = await fetch(url, {
-    headers: {
-      "User-Agent": "youtube-support",
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: "application/vnd.github+json"
-    }
+    headers: githubHeaders(env)
   });
 
   if (!response.ok) {
     const details = await response.text();
-    throw new Error(`GitHub read error ${response.status}: ${details}`);
+    throw new Error(
+      `GitHub read failed (${response.status}): ${details}`
+    );
   }
 
   const file = await response.json();
-  const content = atob(file.content.replace(/\n/g, ""));
+
+  const content = atob(
+    file.content.replace(/\n/g, "")
+  );
+
   const data = JSON.parse(content);
 
   return {
@@ -30,20 +47,21 @@ async function getData(env) {
 }
 
 async function saveData(env, data) {
-  const url = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/data/links.json`;
+  const url =
+    `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/data/links.json`;
 
   const content = btoa(
-    unescape(encodeURIComponent(
-      JSON.stringify({ links: data.links }, null, 2)
-    ))
+    unescape(
+      encodeURIComponent(
+        JSON.stringify({ links: data.links }, null, 2)
+      )
+    )
   );
 
   const response = await fetch(url, {
     method: "PUT",
     headers: {
-      "User-Agent": "youtube-support",
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      Accept: "application/vnd.github+json",
+      ...githubHeaders(env),
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
@@ -56,7 +74,9 @@ async function saveData(env, data) {
 
   if (!response.ok) {
     const details = await response.text();
-    throw new Error(`GitHub save error ${response.status}: ${details}`);
+    throw new Error(
+      `GitHub save failed (${response.status}): ${details}`
+    );
   }
 }
 
@@ -72,7 +92,9 @@ export async function onRequestGet({ env }) {
       }))
     });
   } catch (error) {
-    return json({ error: String(error) }, 500);
+    return json({
+      error: String(error?.message || error)
+    }, 500);
   }
 }
 
@@ -107,34 +129,47 @@ export async function onRequestPost({ request, env }) {
 
     await saveData(env, data);
 
-    return json({ success: true, id, deleteKey });
+    return json({
+      success: true,
+      id,
+      deleteKey
+    });
   } catch (error) {
-    return json({ error: String(error) }, 500);
+    return json({
+      error: String(error?.message || error)
+    }, 500);
   }
 }
 
 export async function onRequestDelete({ request, env }) {
   try {
     const body = await request.json();
+
     const id = String(body.id || "");
     const deleteKey = String(body.deleteKey || "");
 
     const data = await getData(env);
-    const index = data.links.findIndex(link => link.id === id);
+
+    const index = data.links.findIndex(
+      link => link.id === id
+    );
 
     if (index === -1) {
       return json({ error: "Link not found" }, 404);
     }
 
-    if (data.links[index].deleteKey !== deleteKey || !deleteKey) {
+    if (!deleteKey || data.links[index].deleteKey !== deleteKey) {
       return json({ error: "Not allowed to delete this link" }, 403);
     }
 
     data.links.splice(index, 1);
+
     await saveData(env, data);
 
     return json({ success: true });
   } catch (error) {
-    return json({ error: String(error) }, 500);
+    return json({
+      error: String(error?.message || error)
+    }, 500);
   }
 }
